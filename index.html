@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAHID AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d1b;color:white;font-family:Arial,sans-serif}
+header{padding:22px;text-align:center;background:#101a32}
+.logo{font-size:30px;font-weight:bold;color:#70d9ff}
+.sub{color:#9eafc9;font-size:13px}
+main{max-width:650px;margin:auto;padding:18px}
+.status{text-align:center;color:#66e0bd;margin:15px}
+.orb{width:125px;height:125px;border-radius:50%;margin:25px auto;background:radial-gradient(circle,#65e2ff,#2453c9,#101a32);box-shadow:0 0 35px #277bff;display:flex;align-items:center;justify-content:center;font-size:36px}
+.settings{background:#111d35;padding:15px;border-radius:14px;margin-bottom:15px}
+input{width:100%;padding:13px;border-radius:10px;border:1px solid #33466c;background:#091225;color:white;margin:7px 0}
+button{border:0;border-radius:10px;padding:12px;background:#2479ee;color:white;font-weight:bold}
+.chat{height:330px;overflow:auto;padding:12px;background:#0e172b;border-radius:14px}
+.msg{padding:12px;margin:10px 0;border-radius:12px;white-space:pre-wrap;line-height:1.5}
+.user{background:#174b83;margin-left:35px}
+.ai{background:#202c45;margin-right:25px}
+.controls{display:flex;gap:8px;margin-top:10px}
+.controls input{flex:1;min-width:0}
+.small{font-size:12px;color:#9eafc9}
+</style>
+</head>
+<body>
+<header><div class="logo">✦ JAHID AI</div><div class="sub">YOUR PERSONAL AI ASSISTANT</div></header>
+<main>
+<div class="orb">✦</div>
+<div class="status" id="status">● JAHID AI প্রস্তুত</div>
+<section class="settings">
+<b>⚙️ AI Settings</b>
+<input id="apiKey" type="password" placeholder="Gemini API Key">
+<button onclick="saveKey()">Key ব্যবহার শুরু করো</button>
+<p class="small">Key শুধু এই সেশনে থাকবে। GitHub-এ দেবে না।</p>
+</section>
+<div class="chat" id="chat"><div class="msg ai">আসসালামু আলাইকুম! ❤️ আমি JAHID AI। কী সাহায্য করতে পারি?</div></div>
+<div class="controls">
+<input id="message" placeholder="বাংলায় কিছু লিখো..." onkeydown="if(event.key==='Enter')sendMessage()">
+<button onclick="sendMessage()">➤</button>
+<button onclick="listen()">🎙️</button>
+</div>
+<p class="small">মাইক্রোফোন ব্যবহারে অনুমতি লাগবে।</p>
+</main>
+<script>
+let apiKey="";
+let history=[];
+function saveKey(){
+apiKey=document.getElementById("apiKey").value.trim();
+if(!apiKey){alert("আগে API Key লিখো");return;}
+document.getElementById("status").textContent="● API Key দেওয়া হয়েছে";
+alert("Key প্রস্তুত।");
+}
+function addMessage(text,type){
+let chat=document.getElementById("chat");
+let div=document.createElement("div");
+div.className="msg "+type;
+div.textContent=text;
+chat.appendChild(div);
+chat.scrollTop=chat.scrollHeight;
+}
+async function sendMessage(){
+let box=document.getElementById("message");
+let text=box.value.trim();
+if(!text)return;
+if(!apiKey){alert("আগে API Key দাও");return;}
+box.value="";
+addMessage(text,"user");
+history.push({role:"user",parts:[{text}]});
+document.getElementById("status").textContent="● JAHID ভাবছে...";
+try{
+let response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{
+method:"POST",
+headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
+body:JSON.stringify({
+system_instruction:{parts:[{text:"তোমার নাম JAHID AI। তুমি বন্ধুসুলভ বাংলা নারী কণ্ঠের ব্যক্তিগত AI Assistant। সহজ বাংলায় উত্তর দেবে।"}]},
+contents:history
+})
+});
+let data=await response.json();
+if(!response.ok)throw new Error(data.error?.message||"API সমস্যা");
+let answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"উত্তর পাওয়া যায়নি।";
+history.push({role:"model",parts:[{text:answer}]});
+addMessage(answer,"ai");
+speak(answer);
+document.getElementById("status").textContent="● JAHID প্রস্তুত";
+}catch(e){
+history.pop();
+addMessage("সমস্যা: "+e.message,"ai");
+document.getElementById("status").textContent="● সংযোগ পরীক্ষা করো";
+}
+}
+function speak(text){
+if(!window.speechSynthesis)return;
+speechSynthesis.cancel();
+let u=new SpeechSynthesisUtterance(text);
+u.lang="bn-BD";u.rate=0.95;
+let v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith("bn"));
+if(v)u.voice=v;
+speechSynthesis.speak(u);
+}
+function listen(){
+let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){alert("এই ব্রাউজারে Voice Recognition নেই");return;}
+let r=new SR();r.lang="bn-BD";
+r.onresult=e=>document.getElementById("message").value=e.results[0][0].transcript;
+r.onerror=()=>alert("মাইক্রোফোনের অনুমতি পরীক্ষা করো");
+r.start();
+}
+</script>
+</body>
+</html>
